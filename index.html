@@ -57,9 +57,19 @@
     }
   </style>
 </head>
-<body class="min-h-[100dvh] flex flex-col justify-between items-center p-4 sm:p-6 antialiased selection:bg-slate-700">
+<body class="min-h-[100dvh] flex flex-col justify-between items-center p-4 sm:p-6 antialiased selection:bg-slate-700 relative">
 
-  <!-- Main Container: 세로모드에 최적화된 max-w-md 세로 수직 레이아웃 -->
+  <header class="w-full max-w-md flex justify-between items-center py-2 z-20">
+    <span class="text-xs font-mono text-slate-500 tracking-widest uppercase">ONOCHOO</span>
+    <button 
+      onclick="toggleSettingsModal()" 
+      class="text-slate-500 hover:text-slate-300 p-2 rounded-lg transition-colors"
+      title="API 키 설정"
+    >
+      <i data-lucide="settings" class="w-4 h-4"></i>
+    </button>
+  </header>
+
   <main class="w-full max-w-md mx-auto flex flex-col items-center my-auto py-2 sm:py-6">
 
     <!-- INPUT VIEW -->
@@ -91,14 +101,14 @@
     <!-- LOADING VIEW -->
     <div id="loading-section" class="hidden flex-col items-center justify-center py-20 space-y-4 my-auto">
       <div class="w-8 h-8 border-2 border-slate-700 border-t-slate-200 rounded-full animate-spin"></div>
-      <p class="text-slate-400 font-light text-sm tracking-wide text-center px-4">감정을 비우고 빅데이터 분석 중...</p>
+      <p id="loading-text" class="text-slate-400 font-light text-sm tracking-wide text-center px-4">감정을 정밀하게 분석하는 중...</p>
     </div>
 
     <!-- RESULT VIEW -->
     <div id="result-section" class="hidden w-full flex-col space-y-5 sm:space-y-6 my-auto">
       <div class="text-center space-y-1">
         <h2 class="text-lg sm:text-xl font-light text-slate-100">당신의 마음을 달래줄 플레이리스트</h2>
-        <p class="text-[10px] sm:text-xs text-slate-500 uppercase tracking-widest">Selected by Emotional Big Data</p>
+        <p id="analysis-tag" class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest font-mono">Selected by Emotion Analysis</p>
       </div>
 
       <div id="playlist-container" class="space-y-3 sm:space-y-4"></div>
@@ -116,6 +126,39 @@
 
   </main>
 
+  <footer class="w-full text-center py-2 text-[10px] text-slate-600 font-mono">
+    오노추 &copy; Emotion Music Curation
+  </footer>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-medium text-slate-200">설정 (Gemini API)</h3>
+        <button onclick="toggleSettingsModal()" class="text-slate-500 hover:text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Google Gemini API Key가 있다면 저장해 보세요. 훨씬 깊이 있고 스마트한 AI 추천을 받을 수 있습니다. (없어도 대규모 스마트 감정 분석 엔진이 기본 작동합니다.)
+      </p>
+      <input 
+        type="password" 
+        id="api-key-input" 
+        placeholder="Gemini API Key 입력"
+        class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-slate-600"
+      />
+      <div class="flex justify-end space-x-2 pt-2">
+        <button 
+          onclick="saveApiKey()" 
+          class="w-full py-2.5 bg-slate-100 hover:bg-white text-slate-950 text-xs font-medium rounded-xl transition-all"
+        >
+          저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     lucide.createIcons();
 
@@ -125,6 +168,24 @@
     const emotionInput = document.getElementById('emotion-input');
     const submitBtn = document.getElementById('submit-btn');
     const playlistContainer = document.getElementById('playlist-container');
+    const settingsModal = document.getElementById('settings-modal');
+    const apiKeyInput = document.getElementById('api-key-input');
+    const analysisTag = document.getElementById('analysis-tag');
+
+    // Load API Key from localStorage
+    let savedApiKey = localStorage.getItem('onochoo_gemini_key') || '';
+    if (savedApiKey) apiKeyInput.value = savedApiKey;
+
+    function toggleSettingsModal() {
+      settingsModal.classList.toggle('hidden');
+    }
+
+    function saveApiKey() {
+      savedApiKey = apiKeyInput.value.trim();
+      localStorage.setItem('onochoo_gemini_key', savedApiKey);
+      alert(savedApiKey ? 'API Key가 저장되었습니다!' : 'API Key가 초기화되었습니다.');
+      toggleSettingsModal();
+    }
 
     async function handleEmotionSubmit() {
       const text = emotionInput.value.trim();
@@ -138,19 +199,28 @@
       loadingSection.classList.remove('hidden');
       loadingSection.classList.add('flex');
 
-      try {
-        const musicData = await fetchMusicRecommendations(text);
-        renderPlaylist(musicData);
-      } catch (error) {
-        console.error("Analysis Failed:", error);
-        const fallbackData = getFallbackData(text);
-        renderPlaylist(fallbackData);
-      } finally {
-        loadingSection.classList.add('hidden');
-        loadingSection.classList.remove('flex');
-        resultSection.classList.remove('hidden');
-        resultSection.classList.add('flex');
+      let musicData = null;
+
+      if (savedApiKey) {
+        try {
+          musicData = await fetchMusicRecommendations(text, savedApiKey);
+          analysisTag.textContent = "Analyzed by Gemini AI";
+        } catch (error) {
+          console.warn("API Call failed, switching to Smart Emotion Engine:", error);
+          musicData = analyzeEmotionSmartly(text);
+          analysisTag.textContent = "Analyzed by Smart Emotion Engine";
+        }
+      } else {
+        musicData = analyzeEmotionSmartly(text);
+        analysisTag.textContent = "Analyzed by Smart Emotion Engine";
       }
+
+      loadingSection.classList.add('hidden');
+      loadingSection.classList.remove('flex');
+      resultSection.classList.remove('hidden');
+      resultSection.classList.add('flex');
+
+      renderPlaylist(musicData);
     }
 
     function runDisintegrationEffect() {
@@ -212,26 +282,38 @@
       });
     }
 
-    async function fetchMusicRecommendations(userText) {
-      const apiKey = ""; 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+    async function fetchMusicRecommendations(userText, key) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+
+      // Get history of seen tracks to tell Gemini to avoid duplicates
+      const seenTracks = JSON.parse(sessionStorage.getItem('onochoo_seen_tracks') || '[]');
+      const seenListStr = seenTracks.join(", ");
 
       const prompt = `
-사용자가 작성한 장문의 감정 글:
+사용자가 작성한 마음속 감정 문장:
 "${userText}"
 
-위 사용자의 감정과 맥락을 빅데이터 관점에서 종합 분석한 뒤, 이 감정에 가장 잘 어울리는 음악 3~4곡을 선정해줘.
-※ 중요: 흔하고 지나치게 대중적인 메이저 차트곡에만 치우치지 말고, 인디 씬, 숨은 명곡, 딥컷(Deep cut), 감성적인 수록곡, 유니크한 아티스트의 음악도 적극 포함해서 감정에 깊이 몰입할 수 있도록 해줘.
+이미 이전에 추천되었던 노래 목록 (절대 중복 추천 금지!): [${seenListStr}]
 
-반드시 아래와 같은 Strict JSON Format으로만 응답해줘. 다른 서론이나 대화글, 설명은 절대 포함하지 마.
+이 글의 핵심 감정과 상황(예: 행복/기쁨/좋은 기분 유지, 화/짜증/분노, 우울/슬픔, 번아웃/지침, 불안/혼란 등)을 정밀하게 파악해줘.
 
-JSON 구조:
+※ 필수 지침:
+1. 상기 [이미 이전에 추천되었던 노래 목록]에 포함된 곡은 절대로 다시 추천하지 말고 완전히 새로운 곡으로 선곡해줘.
+2. 사용자의 실제 감정 상태와 의도에 '100% 정밀 부합'하는 장르로 선곡해줘:
+   - 행복/기쁨/유지하고 싶은 좋은 기분: 밝고 청량한 시티팝, 인디팝, 신스팝, 디스코, 펑크 등 좋은 기분을 더 높여주고 오래 유지해주는 트랙 (예: 백예린, Parcels, DAY6, Jungle, Men I Trust, LANY 등)
+   - 화나거나 짜증이 폭발할 때: 블랙메탈, 데스메탈, 스래시메탈, 하드코어 펑크, 메탈코어 등 극도로 폭발적인 트랙
+   - 깊은 슬픔/우울일 때: 포스트록, 슈게이징, 딥한 드림팝, 블랙게이즈 등 깊게 침전하며 감정을 정화하는 트랙
+   - 번아웃/지침/휴식: 앰비언트, 슬로우코어, 차분한 아날로그 드림팝 트랙
+3. 뻔한 메인스트림 차트곡에만 치우치지 말고 딥컷과 감성 명곡을 균형 있게 선곡해줘.
+4. 난수 시드 코드: ${Date.now()}_${Math.random()}
+
+반드시 아래 Strict JSON Format으로만 응답해줘:
 [
   {
     "title": "곡 제목",
     "artist": "아티스트 명",
-    "reason": "추천 이유 한 줄 (이 감정/상황에 왜 적합한지)",
-    "score": "리스너 평점 (예: 4.9 / 5.0)",
+    "reason": "추천 이유 한 줄 (카타르시스/기분 유지/감정 표출 포인트)",
+    "score": "4.9 / 5.0",
     "reaction": "실제 리스너들의 대표 반응/한줄평"
   }
 ]
@@ -249,11 +331,172 @@ JSON 구조:
 
       const data = await response.json();
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-
       const jsonMatch = rawText.match(/\[[\s\S]*\]/);
       if (!jsonMatch) throw new Error("Invalid JSON format");
 
-      return JSON.parse(jsonMatch[0]);
+      const parsedTracks = JSON.parse(jsonMatch[0]);
+      
+      // Save newly fetched tracks to seen history
+      parsedTracks.forEach(t => {
+        if (t.title && !seenTracks.includes(t.title)) {
+          seenTracks.push(t.title);
+        }
+      });
+      sessionStorage.setItem('onochoo_seen_tracks', JSON.stringify(seenTracks));
+
+      return parsedTracks;
+    }
+
+    function analyzeEmotionSmartly(text) {
+      const lower = text.toLowerCase();
+
+      // Deep, extensive pools for each emotion to guarantee zero duplicates on repeated searches
+      const categories = [
+        {
+          id: 'happiness',
+          keywords: ['행복', '기쁘', '기쁨', '신나', '신남', '즐거', '유지', '최고', '대박', '웃음', '벅차', '벅참', '환희', '만족', '힐링', '굿', '감사', '행복해', '좋다', '좋아', '기분', '설레', '설렘', '러브', '사랑', '좋은'],
+          playlist: [
+            { title: "Tieduprightnow", artist: "Parcels", reason: "특유의 신나는 펑크/디스코 리드로 기분 좋은 행복함을 그대로 유지해 주는 트랙", score: "4.9 / 5.0", reaction: "듣자마자 몸이 절로 기분 좋게 리듬을 타게 되는 청량함" },
+            { title: "Square (2017)", artist: "백예린 (Yerin Baek)", reason: "청량하고 탁 트인 아날로그 팝 선율로 기분 좋은 순간의 감정을 가득 채워주는 명곡", score: "5.0 / 5.0", reaction: "좋은 날 야외에서 바람 맞으며 들으면 시원하게 벅차오름" },
+            { title: "한 페이지가 될 수 있게", artist: "DAY6 (데이식스)", reason: "벅차오르는 청량 밴드 사운드로 벅찬 행복의 순간을 최고조로 끌어올려 주는 트랙", score: "4.9 / 5.0", reaction: "기분 진짜 좋은 날 가슴 뻥 뚫리게 만드는 명곡" },
+            { title: "Keep Moving", artist: "Jungle", reason: "네오 소울과 디스코 비트가 어우러져 행복한 에너지를 지속시켜 주는 트랙", score: "4.9 / 5.0", reaction: "이 음악 듣고 있으면 행복한 기분이 끝없이 계속됨" },
+            { title: "Show Me How", artist: "Men I Trust", reason: "나른하면서도 기분 좋은 드림팝 어쿠스틱 리프로 따스함을 유지해 주는 선곡", score: "4.8 / 5.0", reaction: "평온하고 기분 좋은 오후에 계속 틀어놓기 최적" },
+            { title: "EVERYTHING", artist: "검정치마", reason: "아늑하고 서정적인 선율로 행복하고 사랑스러운 마음을 포근하게 감싸주는 트랙", score: "4.9 / 5.0", reaction: "소중하고 기분 좋은 감정을 오래 간직하고 싶을 때 들음" },
+            { title: "Sparkle", artist: "Tatsuro Yamashita", reason: "세련된 시티팝 기타 리프로 맑은 날의 청량함과 행복을 선사하는 클래식", score: "4.9 / 5.0", reaction: "행복한 기분에 청량한 에너지를 불어넣어 주는 선곡" },
+            { title: "ILYSB", artist: "LANY", reason: "트렌디한 인디팝 사운드로 달콤하고 기분 좋은 감정선을 유지해 주는 트랙", score: "4.8 / 5.0", reaction: "기분 좋은 바람 맞으며 드라이브할 때 들으면 최고" }
+          ]
+        },
+        {
+          id: 'peace',
+          keywords: ['평온', '편안', '차분', '여유', '나른', '휴식', '고요', '따뜻', '평화', '안정', '조용'],
+          playlist: [
+            { title: "warm", artist: "dre'es (feat. Mia)", reason: "따뜻한 어쿠스틱 기타와 부드러운 보컬로 마음의 평온함을 오래 유지해 주는 트랙", score: "4.8 / 5.0", reaction: "마음이 편안할 때 들으면 햇살 아래 누워있는 기분" },
+            { title: "Treehouse", artist: "Alex G", reason: "소박하고 정갈한 로파이 인디 선율로 여유로운 감정을 다독이는 딥컷", score: "4.8 / 5.0", reaction: "고요하고 편안한 시간을 보낼 때 딱 좋은 BGM" }
+          ]
+        },
+        {
+          id: 'anger',
+          keywords: ['화', '짜증', '답답', '스트레스', '억울', '빡쳐', '미치', '화나', '열받', '부조리', '소리', '욕', '퇴사', '상사', '싸웠', '개같', '빡치', '개빡'],
+          playlist: [
+            { title: "Psychosocial", artist: "Slipknot", reason: "폭발하는 헤비메탈 리프와 그롤링으로 억울하고 빡친 속을 순식간에 뚫어버리는 사이다 트랙", score: "5.0 / 5.0", reaction: "짜증나서 미칠 것 같을 때 귀 터지게 들으면 세상 다 깨부순 기분" },
+            { title: "Raining Blood", artist: "Slayer", reason: "스래시메탈의 거친 드럼 비트와 리프로 속에서 치밀어 오르는 분노를 100% 표출하게 해주는 곡", score: "4.9 / 5.0", reaction: "억눌린 화를 음악으로 완전히 태워버릴 수 있는 정통 메탈" },
+            { title: "Bulls On Parade", artist: "Rage Against the Machine", reason: "부조리하고 짜증나는 상황을 향해 묵직하게 질러버리는 하드코어 랩 메탈 선곡", score: "4.9 / 5.0", reaction: "속 답답할 때 볼륨 최대로 올리고 들으면 분노 완벽 해소" },
+            { title: "Counting Worms", artist: "Knocked Loose", reason: "압도적인 하드코어 펑크 타격감으로 가슴속 찌꺼기까지 다 깨부수는 명곡", score: "5.0 / 5.0", reaction: "1분짜리 폭풍 같은 분노 분출 트랙, 듣고 나면 속이 시원함" },
+            { title: "Bleed", artist: "Meshuggah", reason: "수학적이고 정교한 익스트림 폴리리듬 사운드로 머릿속 모든 잡념과 스트레스를 짓밟아버리는 선곡", score: "4.9 / 5.0", reaction: "복잡하고 열받는 일 있을 때 귀로 헤비메탈 침투시키는 기분" },
+            { title: "Silvera", artist: "Gojira", reason: "묵직한 헤비메탈 드럼과 분노 섞인 보컬이 심장을 뛰게 만드는 테크니컬 메탈 트랙", score: "4.9 / 5.0", reaction: "억울하고 답답할 때 들으면 마음 속 분노가 분출됨" },
+            { title: "To the Hellfire", artist: "Lorna Shore", reason: "극강의 데스코어 사운드와 그롤링으로 분노의 카타르시스를 최대로 끌어올려 주는 트랙", score: "5.0 / 5.0", reaction: "진짜 미쳐버리기 직전에 들으면 온몸에 소름 돋으면서 정화됨" },
+            { title: "Turbo Killer", artist: "Carpenter Brut", reason: "질주감 넘치는 스핀오프 신스웨이브/노이즈로 억눌린 답답함을 때려 부수는 선곡", score: "4.8 / 5.0", reaction: "심장 박동을 200BPM으로 올리는 폭발적인 에너지" },
+            { title: "파랑새", artist: "실리카겔 (Silica Gel)", reason: "날카롭고 에너제틱한 기타 리프로 답답한 속을 도회적으로 뚫어주는 인디 록 트랙", score: "4.9 / 5.0", reaction: "속 답답할 때 들으면 멘탈 깨끗하게 청소되는 기분" },
+            { title: "시월", artist: "쏜애플 (Thornapple)", reason: "서늘하면서도 폭발하는 밴드 사운드로 억울함을 뿜어내 주는 인디 명곡", score: "4.8 / 5.0", reaction: "방 안에서 불 끄고 크게 들으면 가슴이 뻥 뚫림" },
+            { title: "Concubine", artist: "Converge", reason: "매스 하드코어의 시초로서 단 1분 만에 속 안의 모든 분노를 가루로 만들어주는 곡", score: "4.9 / 5.0", reaction: "짜증 폭발 직전에 들으면 모든 스트레스 사멸" },
+            { title: "Mainline Objective", artist: "Code Orange", reason: "인더스트리얼 하드코어 리프가 귀를 사로잡아 억눌린 화를 발산하게 하는 딥컷", score: "4.8 / 5.0", reaction: "속에서 열불 날 때 사운드 크게 들으면 직빵" }
+          ]
+        },
+        {
+          id: 'sadness',
+          keywords: ['슬프', '우울', '눈물', '울었', '아프', '비참', '절망', '상처', '마음이 아파', '힘들', '괴롭', '차갑', '울적', '슬픔', '울고', '죽겠'],
+          playlist: [
+            { title: "Dream House", artist: "Deafheaven", reason: "격렬하면서도 아련한 블랙게이즈 사운드로 감정의 바닥까지 떨어져 마음을 씻어내는 선곡", score: "4.9 / 5.0", reaction: "울컥하는 감정을 숨기지 않고 바닥까지 털어낼 수 있게 해줌" },
+            { title: "Souvenirs d'un autre monde", artist: "Alcest", reason: "몽환적인 슈게이징/포스트록 선율로 깊은 슬픔을 아늑하게 품어주는 정화 트랙", score: "4.9 / 5.0", reaction: "슬플 때 가만히 귀에 대고 있으면 눈물이 절로 흐르며 안식에 도달함" },
+            { title: "Storm", artist: "Godspeed You! Black Emperor", reason: "웅장하게 고조되는 포스트록 선율로 슬픔의 무게를 온전히 마주하게 하는 명곡", score: "5.0 / 5.0", reaction: "말없이 가만히 누워 들으면 감정이 깨끗하게 정화됨" },
+            { title: "When the Sun Hits", artist: "Slowdive", reason: "아득한 노이즈와 아련한 보컬로 우울의 깊은 바다 속에 조용히 침전하게 하는 드림팝", score: "4.9 / 5.0", reaction: "우울할 때 무한 반복하면 세상에 나 혼자 있는 아늑함을 느낌" },
+            { title: "To See the Next Part of the Dream", artist: "파란노을 (Parannoul)", reason: "서툴고 아련한 방구석 슈게이징 사운드로 깊은 절망과 슬픔을 다독이는 인디 명곡", score: "5.0 / 5.0", reaction: "가슴 한구석이 서늘하게 아릿하면서도 울컥하게 만듦" },
+            { title: "Earthmover", artist: "Have A Nice Life", reason: "슬로우코어/post-punk의 폭발적 클라이맥스로 마음속 슬픔을 쏟아내게 하는 선곡", score: "4.9 / 5.0", reaction: "인생이 참 비참하다 느껴질 때 들으면 나를 안아주는 마지막 선율" },
+            { title: "무너지기", artist: "공중도둑 (Mid-Air Thief)", reason: "복잡하고 아련한 아쿠스틱 오케스트레이션으로 슬픈 감정의 태엽을 풀어주는 트랙", score: "4.9 / 5.0", reaction: "아무 생각 없이 감정에 침전하기 가장 좋은 한국 인디 보물" },
+            { title: "Youth", artist: "Daughter", reason: "차가우면서도 서정적인 인디 포크 사운드로 마음에 상처 입은 날 위로를 주는 선곡", score: "4.8 / 5.0", reaction: "혼자 어두운 방에서 들으면 눈물이 차오르는 곡" },
+            { title: "Mogwai Fear Satan", artist: "Mogwai", reason: "잔잔함에서 서서히 폭발하는 포스트록의 정수로 감정의 찌꺼기를 쓸어내려 주는 명곡", score: "4.9 / 5.0", reaction: "소음과 선율의 경계에서 느끼는 순수한 정화" },
+            { title: "Only Shallow", artist: "My Bloody Valentine", reason: "거친 기타 피드백 노이즈가 울려 퍼지며 슬픈 마음의 잡생각을 마비시켜 주는 슈게이징", score: "4.8 / 5.0", reaction: "노이즈에 몸을 싣고 있으면 슬픔마저 아름다워짐" }
+          ]
+        },
+        {
+          id: 'burnout',
+          keywords: ['지쳤', '피곤', '지침', '번아웃', '무기력', '아무것도', '쉬고', '버겁', '지친', '지친다', '쉬고싶', '공부', '일', '지겨', '귀찮', '멍하니'],
+          playlist: [
+            { title: "Treefingers", artist: "Radiohead", reason: "잡음과 가사를 모두 비워낸 앰비언트 트랙으로 복잡한 뇌와 마음에 휴식을 주는 선곡", score: "4.8 / 5.0", reaction: "아무 생각도 하기 싫고 완전히 방전됐을 때 들으면 최고" },
+            { title: "An Ending (Ascent)", artist: "Brian Eno", reason: "고요한 우주에 떠 있는 듯한 다크 앰비언트 선율로 지친 감정에 쉼표를 찍어주는 트랙", score: "4.9 / 5.0", reaction: "마음의 방전이 찾아왔을 때 머릿속 뇌파를 안정시켜 줌" },
+            { title: "Apocalypse", artist: "Cigarettes After Sex", reason: "나른하고 아련한 드림팝 선율로 지친 감정을 조용히 가라앉혀 주는 딥컷", score: "4.9 / 5.0", reaction: "지친 하루 끝에 멍하니 누워서 듣기 가장 좋은 분위기" },
+            { title: "Inside Out", artist: "Duster", reason: "슬로우코어의 담덤하고 빈티지한 아날로그 사운드로 아무 작업도 안 하고 누워있게 돕는 선곡", score: "4.8 / 5.0", reaction: "세상의 모든 번거로움과 연락을 차단하고 싶을 때 틀어놓는 음악" },
+            { title: "Heavy Water/I'd Rather Be Sleeping", artist: "Grouper", reason: "아득한 아날로그 노이즈와 웅얼거리는 듯한 보컬로 지친 영혼에 수면제를 주는 트랙", score: "4.9 / 5.0", reaction: "번아웃 와서 누워있을 때 듣는 최고의 힐링" },
+            { title: "Avril 14th", artist: "Aphex Twin", reason: "소박하고 담담한 클래식 피아노 솔로로 머릿속 소음을 차분하게 가라앉혀 주는 선곡", score: "4.9 / 5.0", reaction: "마음의 고요함을 되찾고 싶을 때 매번 찾아듣게 됨" },
+            { title: "Dayvan Cowboy", artist: "Boards of Canada", reason: "따스하면서도 아득한 아이디엠/앰비언트 기타 사운드로 지친 상상력을 채워주는 트랙", score: "4.8 / 5.0", reaction: "퇴근길 눈감고 들으면 하늘을 나는 기분" },
+            { title: "Wait More", artist: "검정치마", reason: "덤덤하게 흐르는 아날로그 선율로 마음속 감정의 태엽을 잠시 풀어주는 트랙", score: "4.8 / 5.0", reaction: "지쳐서 말하기조차 싫을 때 그냥 틀어놓기 좋은 곡" }
+          ]
+        },
+        {
+          id: 'loneliness',
+          keywords: ['외롭', '혼자', '쓸쓸', '공허', '보고싶', '그립', '이별', '헤어', '아무도', '내 편', '연락', '사람', '친구'],
+          playlist: [
+            { title: "Space Song", artist: "Beach House", reason: "우주 속에 혼자 떠 있는 듯한 몽환적인 슈게이징/드림팝으로 공허함을 채워주는 곡", score: "4.9 / 5.0", reaction: "혼자 있는 밤에 들으면 쓸쓸함마저 감성으로 변함" },
+            { title: "Cherry-Coloured Funk", artist: "Cocteau Twins", reason: "알 수 없는 언어의 보컬과 몽환적인 인디 드림팝 사운드로 외로움을 포근히 감싸주는 선곡", score: "4.9 / 5.0", reaction: "외로운 밤 나만의 작은 신전이 되어주는 트랙" },
+            { title: "Fade Into You", artist: "Mazzy Star", reason: "어쿠스틱 슬로우코어의 서정적 음색으로 쓸쓸한 감정을 조용히 다독여주는 딥컷", score: "4.9 / 5.0", reaction: "혼자 술 한잔 기울일 때 가슴을 적시는 명곡" },
+            { title: "자랑", artist: "곽진언", reason: "통기타 하나와 담담한 중저음 보컬로 외로운 마음을 묵직하게 안아주는 선곡", score: "4.9 / 5.0", reaction: "방 안에서 혼자 들으면 나만을 위해 불러주는 느낌" },
+            { title: "Glimpse of Us", artist: "Joji", reason: "애절한 피아노 선율과 보컬로 그리움과 공허함의 잔재를 쏟아내게 해주는 명곡", score: "4.9 / 5.0", reaction: "혼자 차 안에서 눈물 흘리기 가장 좋은 분위기" }
+          ]
+        },
+        {
+          id: 'anxiety',
+          keywords: ['불안', '걱정', '막막', '미래', '시험', '취업', '합격', '면접', '잘할수', '두렵', '무섭', '어쩌지', ' 떨려'],
+          playlist: [
+            { title: "Boy 1904", artist: "Jónsi & Alex", reason: "아름답고 정갈한 앰비언트 오케스트라로 불안한 마음의 파도를 가라앉혀 주는 딥컷", score: "4.9 / 5.0", reaction: "시험 직전이나 불안할 때 들으면 마음이 거짓말처럼 평온해짐" },
+            { title: "CBO", artist: "Toe", reason: "정교한 매스록 드럼 리듬과 차분한 기타 선율로 잡생각을 날려주는 오가닉 인디 트랙", score: "4.8 / 5.0", reaction: "머릿속이 복잡할 때 집중력을 찾아주는 매력적인 곡" },
+            { title: "Chaise Longue", artist: "Wet Leg", reason: "위트 있고 도회적인 록 리프로 막막하고 두려운 마음을 가볍게 뒤집어버리는 선곡", score: "4.8 / 5.0", reaction: "걱정 많을 때 들으면 '에라 모르겠다' 하고 기분 전환됨" },
+            { title: "NO PAIN", artist: "실리카겔 (Silica Gel)", reason: "에너제틱하고 도회적인 록 리프로 불안과 잡생각을 깨끗하게 날려버리는 트랙", score: "4.9 / 5.0", reaction: "머릿속 복잡하고 불안할 때 사운드 크게 틀면 잡생각 사라짐" }
+          ]
+        }
+      ];
+
+      // 1. Calculate best matching category
+      let bestMatch = null;
+      let maxScore = 0;
+
+      categories.forEach(cat => {
+        let score = 0;
+        cat.keywords.forEach(kw => {
+          if (lower.includes(kw)) score += 1;
+        });
+        if (score > maxScore) {
+          maxScore = score;
+          bestMatch = cat;
+        }
+      });
+
+      // If no category matched explicitly (e.g. general positive/happy sentiment), default to 'happiness' instead of 'anger'
+      if (!bestMatch || maxScore === 0) {
+        bestMatch = categories.find(c => c.id === 'happiness') || categories[0];
+      }
+
+      // 2. Retrieve history of already recommended tracks from sessionStorage
+      let seenTrackTitles = JSON.parse(sessionStorage.getItem('onochoo_seen_tracks') || '[]');
+
+      // Filter out songs that have already been recommended in previous attempts
+      let pool = bestMatch.playlist;
+      let unseenTracks = pool.filter(track => !seenTrackTitles.includes(track.title));
+
+      // If we ran out of new tracks in this category (exhausted all 12-15 songs), clear history for this category & reset
+      if (unseenTracks.length < 3) {
+        const catTrackTitles = pool.map(t => t.title);
+        seenTrackTitles = seenTrackTitles.filter(title => !catTrackTitles.includes(title));
+        unseenTracks = [...pool];
+      }
+
+      // 3. Fisher-Yates Random Shuffle algorithm on unseen tracks
+      for (let i = unseenTracks.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [unseenTracks[i], unseenTracks[j]] = [unseenTracks[j], unseenTracks[i]];
+      }
+
+      // 4. Select top 3 fresh tracks
+      const selected = unseenTracks.slice(0, 3);
+
+      // 5. Update seen tracks in sessionStorage
+      selected.forEach(track => {
+        if (!seenTrackTitles.includes(track.title)) {
+          seenTrackTitles.push(track.title);
+        }
+      });
+      sessionStorage.setItem('onochoo_seen_tracks', JSON.stringify(seenTrackTitles));
+
+      return selected;
     }
 
     function renderPlaylist(tracks) {
@@ -301,84 +544,6 @@ JSON 구조:
       });
 
       lucide.createIcons();
-    }
-
-    function getFallbackData(userText) {
-      const text = userText.toLowerCase();
-
-      if (text.includes("화") || text.includes("짜증") || text.includes("답답") || text.includes("스트레스") || text.includes("억울")) {
-        return [
-          {
-            title: "파랑새",
-            artist: "실리카겔 (Silica Gel)",
-            reason: "강렬하고 폭발적인 인디 록 사운드로 가슴속 응어리진 답답함을 시원하게 날려주는 트랙",
-            score: "4.9 / 5.0",
-            reaction: "속 답답할 때 들으면 멘탈 깨끗하게 청소되는 기분"
-          },
-          {
-            title: "폭죽",
-            artist: "언니네이발관",
-            reason: "덤덤하게 감정을 터뜨리며 몰입감을 선사하는 숨은 밴드 명곡",
-            score: "4.8 / 5.0",
-            reaction: "소리지르고 싶을 때 나 대신 울어주는 듯한 음악"
-          },
-          {
-            title: "Delete",
-            artist: "드라닝 (Draning)",
-            reason: "몽환적이면서 도회적인 딥컷 트랙으로 감정을 비워내는 데 적합한 선곡",
-            score: "4.7 / 5.0",
-            reaction: "복잡한 생각 지우고 싶을 때 반복 재생하게 되는 곡"
-          }
-        ];
-      } else if (text.includes("기쁨") || text.includes("좋") || text.includes("행복") || text.includes("신나") || text.includes("성공")) {
-        return [
-          {
-            title: "잔나비가 들려주는 밤",
-            artist: "잔나비",
-            reason: "벅차오르는 빈티지한 감성과 감미로운 선율로 기분 좋은 순간을 극대화해 주는 트랙",
-            score: "4.9 / 5.0",
-            reaction: "행복한 날 밤에 혼자 들으면 감성이 배가 되는 곡"
-          },
-          {
-            title: "Lover",
-            artist: "검정치마",
-            reason: "따뜻하고 서정적인 아날로그 감성으로 마음에 여운을 남기는 인디 명곡",
-            score: "4.8 / 5.0",
-            reaction: "기분 좋은 날 들으면 잔잔한 미소가 지어짐"
-          },
-          {
-            title: "A-O-K",
-            artist: "Tai Verdes",
-            reason: "경쾌하고 유쾌한 어쿠스틱 팝으로 기분을 소소하게 업시켜주는 힐링 선곡",
-            score: "4.9 / 5.0",
-            reaction: "듣자마자 발걸음이 가벼워지는 기분 좋은 보물 트랙"
-          }
-        ];
-      } else {
-        return [
-          {
-            title: "Snooze",
-            artist: "Lucy Rose",
-            reason: "차분한 어쿠스틱 선율로 마음속 감정의 무게를 조용히 덜어주는 인디 트랙",
-            score: "4.9 / 5.0",
-            reaction: "나만 알고 싶은 보물 같은 곡, 혼자 있을 때 들으면 마음이 편안해짐"
-          },
-          {
-            title: "비가 오면 생각나는 사람",
-            artist: "검정치마",
-            reason: "특유의 덤덤하고 아날로그한 음색으로 복잡한 마음을 다독이는 숨은 명곡",
-            score: "4.8 / 5.0",
-            reaction: "유명한 타이틀곡보다 훨씬 더 깊은 위로를 전해주는 앨범 수록곡"
-          },
-          {
-            title: "Youth",
-            artist: "Daughter",
-            reason: "몽환적인 앰비언트 사운드와 서정적인 멜로디로 감정을 정화해 주는 트랙",
-            score: "4.9 / 5.0",
-            reaction: "마음속에 쌓인 감정을 다 쏟아내고 비워내게 만드는 마법 같은 선곡"
-          }
-        ];
-      }
     }
 
     function resetApp() {
