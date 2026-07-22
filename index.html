@@ -101,7 +101,7 @@
     <!-- LOADING VIEW -->
     <div id="loading-section" class="hidden flex-col items-center justify-center py-20 space-y-4 my-auto">
       <div class="w-8 h-8 border-2 border-slate-700 border-t-slate-200 rounded-full animate-spin"></div>
-      <p id="loading-text" class="text-slate-400 font-light text-sm tracking-wide text-center px-4">감정을 정밀하게 분석하는 중...</p>
+      <p id="loading-text" class="text-slate-400 font-light text-sm tracking-wide text-center px-4">감정과 문맥을 정밀하게 분석하는 중...</p>
     </div>
 
     <!-- RESULT VIEW -->
@@ -109,6 +109,7 @@
       <div class="text-center space-y-1">
         <h2 class="text-lg sm:text-xl font-light text-slate-100">당신의 마음을 달래줄 플레이리스트</h2>
         <p id="analysis-tag" class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest font-mono">Selected by Emotion Analysis</p>
+        <p class="text-[11px] text-slate-500 font-medium pt-0.5">🇰🇷 국내 2곡 + 🌎 해외 2곡 (50:50 Balance)</p>
       </div>
 
       <div id="playlist-container" class="space-y-3 sm:space-y-4"></div>
@@ -140,7 +141,7 @@
         </button>
       </div>
       <p class="text-xs text-slate-400 leading-relaxed">
-        Google Gemini API Key가 있다면 저장해 보세요. 훨씬 깊이 있고 스마트한 AI 추천을 받을 수 있습니다. (없어도 대규모 스마트 감정 분석 엔진이 기본 작동합니다.)
+        Google Gemini API Key가 있다면 저장해 보세요. 스마트 감정 엔진 및 한국/해외 밸런스 음악 큐레이션이 더 고도화됩니다.
       </p>
       <input 
         type="password" 
@@ -204,9 +205,9 @@
       if (savedApiKey) {
         try {
           musicData = await fetchMusicRecommendations(text, savedApiKey);
-          analysisTag.textContent = "Analyzed by Gemini AI";
+          analysisTag.textContent = "Analyzed by Gemini AI (KR/INT Balanced)";
         } catch (error) {
-          console.warn("API Call failed, switching to Smart Emotion Engine:", error);
+          console.warn("API Call failed, switching to Smart Balanced Emotion Engine:", error);
           musicData = analyzeEmotionSmartly(text);
           analysisTag.textContent = "Analyzed by Smart Emotion Engine";
         }
@@ -285,7 +286,6 @@
     async function fetchMusicRecommendations(userText, key) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
 
-      // Get history of seen tracks to tell Gemini to avoid duplicates
       const seenTracks = JSON.parse(sessionStorage.getItem('onochoo_seen_tracks') || '[]');
       const seenListStr = seenTracks.join(", ");
 
@@ -293,28 +293,24 @@
 사용자가 작성한 마음속 감정 문장:
 "${userText}"
 
-이미 이전에 추천되었던 노래 목록 (절대 중복 추천 금지!): [${seenListStr}]
+이전에 이미 추천되어 사용자가 들었던 노래 목록 (중복 추천 절대 금지): [${seenListStr}]
 
-이 글의 핵심 감정과 상황(예: 행복/기쁨/좋은 기분 유지, 화/짜증/분노, 우울/슬픔, 번아웃/지침, 불안/혼란 등)을 정밀하게 파악해줘.
+[선곡 필수 지침 - 완벽한 50:50 밸런스]:
+1. **총 4곡**을 추천해줘: **국내(한국) 아티스트 2곡 + 해외 아티스트 2곡**을 50:50 완벽한 균형으로 맞춰서 선곡해줘.
+2. 메인스트림 유명곡에만 편중되지 않도록 딥컷, 아티스트 앨범 수록곡, 유니크한 선곡을 포함해줘.
+3. 4곡 중 최소 1곡은 추천도/유명도가 다소 낮거나 마이너하더라도 감정의 의외의 구석을 건드리는 '숨은 보물/와일드카드 트랙'을 포함해줘.
+4. 사용자가 표현한 감정의 뉘앙스(행복/기쁨, 화/폭발, 우울/정화, 번아웃/휴식 등)에 100% 정밀 부합하는 장르를 선택해줘.
+5. 난수 시드 코드: ${Date.now()}_${Math.random()}
 
-※ 필수 지침:
-1. 상기 [이미 이전에 추천되었던 노래 목록]에 포함된 곡은 절대로 다시 추천하지 말고 완전히 새로운 곡으로 선곡해줘.
-2. 사용자의 실제 감정 상태와 의도에 '100% 정밀 부합'하는 장르로 선곡해줘:
-   - 행복/기쁨/유지하고 싶은 좋은 기분: 밝고 청량한 시티팝, 인디팝, 신스팝, 디스코, 펑크 등 좋은 기분을 더 높여주고 오래 유지해주는 트랙 (예: 백예린, Parcels, DAY6, Jungle, Men I Trust, LANY 등)
-   - 화나거나 짜증이 폭발할 때: 블랙메탈, 데스메탈, 스래시메탈, 하드코어 펑크, 메탈코어 등 극도로 폭발적인 트랙
-   - 깊은 슬픔/우울일 때: 포스트록, 슈게이징, 딥한 드림팝, 블랙게이즈 등 깊게 침전하며 감정을 정화하는 트랙
-   - 번아웃/지침/휴식: 앰비언트, 슬로우코어, 차분한 아날로그 드림팝 트랙
-3. 뻔한 메인스트림 차트곡에만 치우치지 말고 딥컷과 감성 명곡을 균형 있게 선곡해줘.
-4. 난수 시드 코드: ${Date.now()}_${Math.random()}
-
-반드시 아래 Strict JSON Format으로만 응답해줘:
+Strict JSON Format으로만 응답해줘:
 [
   {
     "title": "곡 제목",
     "artist": "아티스트 명",
+    "origin": "kr" 또는 "int" (한국 곡이면 "kr", 해외 곡이면 "int"),
     "reason": "추천 이유 한 줄 (카타르시스/기분 유지/감정 표출 포인트)",
-    "score": "4.9 / 5.0",
-    "reaction": "실제 리스너들의 대표 반응/한줄평"
+    "score": "4.3 / 5.0 (혹은 4.9/5.0)",
+    "reaction": "리스너들의 한줄평 또는 이 곡이 주는 감성"
   }
 ]
 `;
@@ -336,7 +332,6 @@
 
       const parsedTracks = JSON.parse(jsonMatch[0]);
       
-      // Save newly fetched tracks to seen history
       parsedTracks.forEach(t => {
         if (t.title && !seenTracks.includes(t.title)) {
           seenTracks.push(t.title);
@@ -350,97 +345,75 @@
     function analyzeEmotionSmartly(text) {
       const lower = text.toLowerCase();
 
-      // Deep, extensive pools for each emotion to guarantee zero duplicates on repeated searches
+      // Carefully balanced pool with explicit origin tagging ('kr' or 'int')
       const categories = [
         {
           id: 'happiness',
           keywords: ['행복', '기쁘', '기쁨', '신나', '신남', '즐거', '유지', '최고', '대박', '웃음', '벅차', '벅참', '환희', '만족', '힐링', '굿', '감사', '행복해', '좋다', '좋아', '기분', '설레', '설렘', '러브', '사랑', '좋은'],
           playlist: [
-            { title: "Tieduprightnow", artist: "Parcels", reason: "특유의 신나는 펑크/디스코 리드로 기분 좋은 행복함을 그대로 유지해 주는 트랙", score: "4.9 / 5.0", reaction: "듣자마자 몸이 절로 기분 좋게 리듬을 타게 되는 청량함" },
-            { title: "Square (2017)", artist: "백예린 (Yerin Baek)", reason: "청량하고 탁 트인 아날로그 팝 선율로 기분 좋은 순간의 감정을 가득 채워주는 명곡", score: "5.0 / 5.0", reaction: "좋은 날 야외에서 바람 맞으며 들으면 시원하게 벅차오름" },
-            { title: "한 페이지가 될 수 있게", artist: "DAY6 (데이식스)", reason: "벅차오르는 청량 밴드 사운드로 벅찬 행복의 순간을 최고조로 끌어올려 주는 트랙", score: "4.9 / 5.0", reaction: "기분 진짜 좋은 날 가슴 뻥 뚫리게 만드는 명곡" },
-            { title: "Keep Moving", artist: "Jungle", reason: "네오 소울과 디스코 비트가 어우러져 행복한 에너지를 지속시켜 주는 트랙", score: "4.9 / 5.0", reaction: "이 음악 듣고 있으면 행복한 기분이 끝없이 계속됨" },
-            { title: "Show Me How", artist: "Men I Trust", reason: "나른하면서도 기분 좋은 드림팝 어쿠스틱 리프로 따스함을 유지해 주는 선곡", score: "4.8 / 5.0", reaction: "평온하고 기분 좋은 오후에 계속 틀어놓기 최적" },
-            { title: "EVERYTHING", artist: "검정치마", reason: "아늑하고 서정적인 선율로 행복하고 사랑스러운 마음을 포근하게 감싸주는 트랙", score: "4.9 / 5.0", reaction: "소중하고 기분 좋은 감정을 오래 간직하고 싶을 때 들음" },
-            { title: "Sparkle", artist: "Tatsuro Yamashita", reason: "세련된 시티팝 기타 리프로 맑은 날의 청량함과 행복을 선사하는 클래식", score: "4.9 / 5.0", reaction: "행복한 기분에 청량한 에너지를 불어넣어 주는 선곡" },
-            { title: "ILYSB", artist: "LANY", reason: "트렌디한 인디팝 사운드로 달콤하고 기분 좋은 감정선을 유지해 주는 트랙", score: "4.8 / 5.0", reaction: "기분 좋은 바람 맞으며 드라이브할 때 들으면 최고" }
-          ]
-        },
-        {
-          id: 'peace',
-          keywords: ['평온', '편안', '차분', '여유', '나른', '휴식', '고요', '따뜻', '평화', '안정', '조용'],
-          playlist: [
-            { title: "warm", artist: "dre'es (feat. Mia)", reason: "따뜻한 어쿠스틱 기타와 부드러운 보컬로 마음의 평온함을 오래 유지해 주는 트랙", score: "4.8 / 5.0", reaction: "마음이 편안할 때 들으면 햇살 아래 누워있는 기분" },
-            { title: "Treehouse", artist: "Alex G", reason: "소박하고 정갈한 로파이 인디 선율로 여유로운 감정을 다독이는 딥컷", score: "4.8 / 5.0", reaction: "고요하고 편안한 시간을 보낼 때 딱 좋은 BGM" }
+            { origin: "kr", title: "Square (2017)", artist: "백예린 (Yerin Baek)", reason: "청량하고 탁 트인 선율로 행복하고 기분 좋은 감정을 한껏 끌어올려 주는 명곡", score: "5.0 / 5.0", reaction: "좋은 날 야외에서 바람 맞으며 들으면 시원하게 벅차오름" },
+            { origin: "kr", title: "한 페이지가 될 수 있게", artist: "DAY6 (데이식스)", reason: "벅차오르는 청량 밴드 사운드로 행복한 순간을 최고조로 만드는 곡", score: "4.9 / 5.0", reaction: "기분 진짜 좋은 날 가슴 뻥 뚫리게 만드는 명곡" },
+            { origin: "kr", title: "EVERYTHING", artist: "검정치마", reason: "아늑하고 서정적인 선율로 행복하고 사랑스러운 마음을 포근하게 감싸주는 트랙", score: "4.9 / 5.0", reaction: "소중하고 기분 좋은 감정을 오래 간직하고 싶을 때 들음" },
+            { origin: "kr", title: "꿈에서 걸려온 전화", artist: "김뜻돌", reason: "독특하고 위트 넘치는 인디 포크록 리듬으로 행복한 미소를 짓게 만드는 와일드카드 선곡", score: "4.3 / 5.0", reaction: "엉뚱하면서도 기분 좋은 에너지가 가득 채워지는 인디 보물" },
+            { origin: "int", title: "Tieduprightnow", artist: "Parcels", reason: "특유의 신나는 펑크/디스코 리드로 기분 좋은 신남을 유지해 주는 트랙", score: "4.9 / 5.0", reaction: "듣자마자 몸이 절로 기분 좋게 리듬을 타게 되는 청량함" },
+            { origin: "int", title: "Show Me How", artist: "Men I Trust", reason: "나른하고 기분 좋은 드림팝 어쿠스틱 리프로 따스함을 유지해 주는 선곡", score: "4.8 / 5.0", reaction: "평온하고 기분 좋은 오후에 계속 틀어놓기 최적" },
+            { origin: "int", title: "Sparkle", artist: "Tatsuro Yamashita", reason: "세련된 시티팝 기타 리프로 맑은 날의 청량함과 행복을 선사하는 클래식", score: "4.8 / 5.0", reaction: "행복한 기분에 청량한 에너지를 불어넣어 주는 선곡" },
+            { origin: "int", title: "Keep Moving", artist: "Jungle", reason: "네오 소울과 디스코 비트가 어우러져 행복한 에너지를 지속시켜 주는 트랙", score: "4.8 / 5.0", reaction: "이 음악 듣고 있으면 행복한 기분이 끝없이 계속됨" }
           ]
         },
         {
           id: 'anger',
           keywords: ['화', '짜증', '답답', '스트레스', '억울', '빡쳐', '미치', '화나', '열받', '부조리', '소리', '욕', '퇴사', '상사', '싸웠', '개같', '빡치', '개빡'],
           playlist: [
-            { title: "Psychosocial", artist: "Slipknot", reason: "폭발하는 헤비메탈 리프와 그롤링으로 억울하고 빡친 속을 순식간에 뚫어버리는 사이다 트랙", score: "5.0 / 5.0", reaction: "짜증나서 미칠 것 같을 때 귀 터지게 들으면 세상 다 깨부순 기분" },
-            { title: "Raining Blood", artist: "Slayer", reason: "스래시메탈의 거친 드럼 비트와 리프로 속에서 치밀어 오르는 분노를 100% 표출하게 해주는 곡", score: "4.9 / 5.0", reaction: "억눌린 화를 음악으로 완전히 태워버릴 수 있는 정통 메탈" },
-            { title: "Bulls On Parade", artist: "Rage Against the Machine", reason: "부조리하고 짜증나는 상황을 향해 묵직하게 질러버리는 하드코어 랩 메탈 선곡", score: "4.9 / 5.0", reaction: "속 답답할 때 볼륨 최대로 올리고 들으면 분노 완벽 해소" },
-            { title: "Counting Worms", artist: "Knocked Loose", reason: "압도적인 하드코어 펑크 타격감으로 가슴속 찌꺼기까지 다 깨부수는 명곡", score: "5.0 / 5.0", reaction: "1분짜리 폭풍 같은 분노 분출 트랙, 듣고 나면 속이 시원함" },
-            { title: "Bleed", artist: "Meshuggah", reason: "수학적이고 정교한 익스트림 폴리리듬 사운드로 머릿속 모든 잡념과 스트레스를 짓밟아버리는 선곡", score: "4.9 / 5.0", reaction: "복잡하고 열받는 일 있을 때 귀로 헤비메탈 침투시키는 기분" },
-            { title: "Silvera", artist: "Gojira", reason: "묵직한 헤비메탈 드럼과 분노 섞인 보컬이 심장을 뛰게 만드는 테크니컬 메탈 트랙", score: "4.9 / 5.0", reaction: "억울하고 답답할 때 들으면 마음 속 분노가 분출됨" },
-            { title: "To the Hellfire", artist: "Lorna Shore", reason: "극강의 데스코어 사운드와 그롤링으로 분노의 카타르시스를 최대로 끌어올려 주는 트랙", score: "5.0 / 5.0", reaction: "진짜 미쳐버리기 직전에 들으면 온몸에 소름 돋으면서 정화됨" },
-            { title: "Turbo Killer", artist: "Carpenter Brut", reason: "질주감 넘치는 스핀오프 신스웨이브/노이즈로 억눌린 답답함을 때려 부수는 선곡", score: "4.8 / 5.0", reaction: "심장 박동을 200BPM으로 올리는 폭발적인 에너지" },
-            { title: "파랑새", artist: "실리카겔 (Silica Gel)", reason: "날카롭고 에너제틱한 기타 리프로 답답한 속을 도회적으로 뚫어주는 인디 록 트랙", score: "4.9 / 5.0", reaction: "속 답답할 때 들으면 멘탈 깨끗하게 청소되는 기분" },
-            { title: "시월", artist: "쏜애플 (Thornapple)", reason: "서늘하면서도 폭발하는 밴드 사운드로 억울함을 뿜어내 주는 인디 명곡", score: "4.8 / 5.0", reaction: "방 안에서 불 끄고 크게 들으면 가슴이 뻥 뚫림" },
-            { title: "Concubine", artist: "Converge", reason: "매스 하드코어의 시초로서 단 1분 만에 속 안의 모든 분노를 가루로 만들어주는 곡", score: "4.9 / 5.0", reaction: "짜증 폭발 직전에 들으면 모든 스트레스 사멸" },
-            { title: "Mainline Objective", artist: "Code Orange", reason: "인더스트리얼 하드코어 리프가 귀를 사로잡아 억눌린 화를 발산하게 하는 딥컷", score: "4.8 / 5.0", reaction: "속에서 열불 날 때 사운드 크게 들으면 직빵" }
+            { origin: "kr", title: "Dawn of the Apocalypse", artist: "바세린 (Vassline)", reason: "국내 메탈코어의 전설, 묵직한 기타 리프로 속 안의 분노를 가루로 만들어 버리는 선곡", score: "4.9 / 5.0", reaction: "한국 헤비니스 씬의 자존심, 답답한 속을 확실하게 찢어버림" },
+            { origin: "kr", title: "은서 (Eun Seo)", artist: "잠비나이 (Jambinai)", reason: "국악기와 폭발하는 포스트록/헤비메탈 리프가 융합되어 전율과 함께 분노를 정화하는 곡", score: "4.9 / 5.0", reaction: "소름 돋는 사운드로 속 안의 모든 울분을 쏟아내게 만듦" },
+            { origin: "kr", title: "NO PAIN", artist: "실리카겔 (Silica Gel)", reason: "에너제틱하고 도회적인 록 리프로 불안과 빡침을 깔끔하게 날려버리는 한국 인디 명곡", score: "4.9 / 5.0", reaction: "머릿속 복잡하고 열받을 때 사운드 크게 틀면 잡생각 사라짐" },
+            { origin: "kr", title: "소용돌이", artist: "피아 (Pia)", reason: "거친 얼터너티브 메탈 리프로 억울하고 거친 감정을 폭발시키는 한국 메탈 딥컷", score: "4.4 / 5.0", reaction: "잊을 수 없는 묵직함으로 속 안의 답답함을 쓸어버림" },
+            { origin: "int", title: "Psychosocial", artist: "Slipknot", reason: "폭발하는 헤비메탈 리프와 그롤링으로 억울하고 빡친 속을 순식간에 뚫어버리는 사이다 트랙", score: "5.0 / 5.0", reaction: "짜증나서 미칠 것 같을 때 귀 터지게 들으면 세상 다 깨부순 기분" },
+            { origin: "int", title: "Raining Blood", artist: "Slayer", reason: "스래시메탈의 거친 드럼 비트와 리프로 속에서 치밀어 오르는 분노를 100% 표출하게 해주는 곡", score: "4.9 / 5.0", reaction: "억눌린 화를 음악으로 완전히 태워버릴 수 있는 정통 메탈" },
+            { origin: "int", title: "Bulls On Parade", artist: "Rage Against the Machine", reason: "부조리하고 짜증나는 상황을 향해 묵직하게 질러버리는 하드코어 랩 메탈 선곡", score: "4.9 / 5.0", reaction: "속 답답할 때 볼륨 최대로 올리고 들으면 분노 완벽 해소" },
+            { origin: "int", title: "Counting Worms", artist: "Knocked Loose", reason: "압도적인 하드코어 펑크 타격감으로 가슴속 찌꺼기까지 다 깨부수는 트랙", score: "5.0 / 5.0", reaction: "1분짜리 폭풍 같은 분노 분출 트랙, 듣고 나면 속이 시원함" }
           ]
         },
         {
           id: 'sadness',
           keywords: ['슬프', '우울', '눈물', '울었', '아프', '비참', '절망', '상처', '마음이 아파', '힘들', '괴롭', '차갑', '울적', '슬픔', '울고', '죽겠'],
           playlist: [
-            { title: "Dream House", artist: "Deafheaven", reason: "격렬하면서도 아련한 블랙게이즈 사운드로 감정의 바닥까지 떨어져 마음을 씻어내는 선곡", score: "4.9 / 5.0", reaction: "울컥하는 감정을 숨기지 않고 바닥까지 털어낼 수 있게 해줌" },
-            { title: "Souvenirs d'un autre monde", artist: "Alcest", reason: "몽환적인 슈게이징/포스트록 선율로 깊은 슬픔을 아늑하게 품어주는 정화 트랙", score: "4.9 / 5.0", reaction: "슬플 때 가만히 귀에 대고 있으면 눈물이 절로 흐르며 안식에 도달함" },
-            { title: "Storm", artist: "Godspeed You! Black Emperor", reason: "웅장하게 고조되는 포스트록 선율로 슬픔의 무게를 온전히 마주하게 하는 명곡", score: "5.0 / 5.0", reaction: "말없이 가만히 누워 들으면 감정이 깨끗하게 정화됨" },
-            { title: "When the Sun Hits", artist: "Slowdive", reason: "아득한 노이즈와 아련한 보컬로 우울의 깊은 바다 속에 조용히 침전하게 하는 드림팝", score: "4.9 / 5.0", reaction: "우울할 때 무한 반복하면 세상에 나 혼자 있는 아늑함을 느낌" },
-            { title: "To See the Next Part of the Dream", artist: "파란노을 (Parannoul)", reason: "서툴고 아련한 방구석 슈게이징 사운드로 깊은 절망과 슬픔을 다독이는 인디 명곡", score: "5.0 / 5.0", reaction: "가슴 한구석이 서늘하게 아릿하면서도 울컥하게 만듦" },
-            { title: "Earthmover", artist: "Have A Nice Life", reason: "슬로우코어/post-punk의 폭발적 클라이맥스로 마음속 슬픔을 쏟아내게 하는 선곡", score: "4.9 / 5.0", reaction: "인생이 참 비참하다 느껴질 때 들으면 나를 안아주는 마지막 선율" },
-            { title: "무너지기", artist: "공중도둑 (Mid-Air Thief)", reason: "복잡하고 아련한 아쿠스틱 오케스트레이션으로 슬픈 감정의 태엽을 풀어주는 트랙", score: "4.9 / 5.0", reaction: "아무 생각 없이 감정에 침전하기 가장 좋은 한국 인디 보물" },
-            { title: "Youth", artist: "Daughter", reason: "차가우면서도 서정적인 인디 포크 사운드로 마음에 상처 입은 날 위로를 주는 선곡", score: "4.8 / 5.0", reaction: "혼자 어두운 방에서 들으면 눈물이 차오르는 곡" },
-            { title: "Mogwai Fear Satan", artist: "Mogwai", reason: "잔잔함에서 서서히 폭발하는 포스트록의 정수로 감정의 찌꺼기를 쓸어내려 주는 명곡", score: "4.9 / 5.0", reaction: "소음과 선율의 경계에서 느끼는 순수한 정화" },
-            { title: "Only Shallow", artist: "My Bloody Valentine", reason: "거친 기타 피드백 노이즈가 울려 퍼지며 슬픈 마음의 잡생각을 마비시켜 주는 슈게이징", score: "4.8 / 5.0", reaction: "노이즈에 몸을 싣고 있으면 슬픔마저 아름다워짐" }
+            { origin: "kr", title: "사랑했던 나에게", artist: "이덕구", reason: "애절하고 솔직한 보컬로 아프고 고단한 마음의 바닥을 나지막이 어루만져 주는 한국 인디 명곡", score: "4.9 / 5.0", reaction: "삶이 막막하고 아플 때 듣고 있으면 눈물이 절로 터져 나오는 벅찬 위로" },
+            { origin: "kr", title: "그렇게 살아가는 것", artist: "허회경", reason: "덤덤하면서도 서정적인 음색으로 깊은 슬픔과 고단함을 나지막이 위로해 주는 한국 인디 명곡", score: "4.9 / 5.0", reaction: "가슴 한구석을 진하게 울리며 가만히 눈물 흘리게 만드는 곡" },
+            { origin: "kr", title: "To See the Next Part of the Dream", artist: "파란노을 (Parannoul)", reason: "서툴고 아련한 한국 방구석 슈게이징 사운드로 깊은 절망과 슬픔을 다독이는 명곡", score: "5.0 / 5.0", reaction: "가슴 한구석이 서늘하게 아릿하면서도 울컥하게 만듦" },
+            { origin: "kr", title: "무너지기", artist: "공중도둑 (Mid-Air Thief)", reason: "복잡하고 아련한 아쿠스틱 오케스트레이션으로 슬픈 감정의 태엽을 풀어주는 트랙", score: "4.9 / 5.0", reaction: "아무 생각 없이 감정에 침전하기 가장 좋은 한국 인디 보물" },
+            { origin: "kr", title: "가장 보통의 존재", artist: "언니네이발관", reason: "덤덤하게 읊조리는 가사와 아날로그 선율로 마음속 상처와 초라함을 끌어안는 한국 명반 트랙", score: "4.9 / 5.0", reaction: "내 슬픔과 자존감을 조용히 마주하게 만들어 주는 선곡" },
+            { origin: "int", title: "Dream House", artist: "Deafheaven", reason: "격렬하면서도 아련한 블랙게이즈 사운드로 감정의 바닥까지 떨어져 마음을 씻어내는 선곡", score: "4.9 / 5.0", reaction: "울컥하는 감정을 숨기지 않고 바닥까지 털어낼 수 있게 해줌" },
+            { origin: "int", title: "Souvenirs d'un autre monde", artist: "Alcest", reason: "몽환적인 슈게이징/포스트록 선율로 깊은 슬픔을 아늑하게 품어주는 정화 트랙", score: "4.9 / 5.0", reaction: "슬플 때 가만히 귀에 대고 있으면 눈물이 절로 흐름" },
+            { origin: "int", title: "When the Sun Hits", artist: "Slowdive", reason: "아득한 노이즈와 아련한 보컬로 우울의 깊은 바다 속에 조용히 침전하게 하는 드림팝", score: "4.9 / 5.0", reaction: "우울할 때 무한 반복하면 세상에 나 혼자 있는 아늑함을 느낌" }
           ]
         },
         {
           id: 'burnout',
           keywords: ['지쳤', '피곤', '지침', '번아웃', '무기력', '아무것도', '쉬고', '버겁', '지친', '지친다', '쉬고싶', '공부', '일', '지겨', '귀찮', '멍하니'],
           playlist: [
-            { title: "Treefingers", artist: "Radiohead", reason: "잡음과 가사를 모두 비워낸 앰비언트 트랙으로 복잡한 뇌와 마음에 휴식을 주는 선곡", score: "4.8 / 5.0", reaction: "아무 생각도 하기 싫고 완전히 방전됐을 때 들으면 최고" },
-            { title: "An Ending (Ascent)", artist: "Brian Eno", reason: "고요한 우주에 떠 있는 듯한 다크 앰비언트 선율로 지친 감정에 쉼표를 찍어주는 트랙", score: "4.9 / 5.0", reaction: "마음의 방전이 찾아왔을 때 머릿속 뇌파를 안정시켜 줌" },
-            { title: "Apocalypse", artist: "Cigarettes After Sex", reason: "나른하고 아련한 드림팝 선율로 지친 감정을 조용히 가라앉혀 주는 딥컷", score: "4.9 / 5.0", reaction: "지친 하루 끝에 멍하니 누워서 듣기 가장 좋은 분위기" },
-            { title: "Inside Out", artist: "Duster", reason: "슬로우코어의 담덤하고 빈티지한 아날로그 사운드로 아무 작업도 안 하고 누워있게 돕는 선곡", score: "4.8 / 5.0", reaction: "세상의 모든 번거로움과 연락을 차단하고 싶을 때 틀어놓는 음악" },
-            { title: "Heavy Water/I'd Rather Be Sleeping", artist: "Grouper", reason: "아득한 아날로그 노이즈와 웅얼거리는 듯한 보컬로 지친 영혼에 수면제를 주는 트랙", score: "4.9 / 5.0", reaction: "번아웃 와서 누워있을 때 듣는 최고의 힐링" },
-            { title: "Avril 14th", artist: "Aphex Twin", reason: "소박하고 담담한 클래식 피아노 솔로로 머릿속 소음을 차분하게 가라앉혀 주는 선곡", score: "4.9 / 5.0", reaction: "마음의 고요함을 되찾고 싶을 때 매번 찾아듣게 됨" },
-            { title: "Dayvan Cowboy", artist: "Boards of Canada", reason: "따스하면서도 아득한 아이디엠/앰비언트 기타 사운드로 지친 상상력을 채워주는 트랙", score: "4.8 / 5.0", reaction: "퇴근길 눈감고 들으면 하늘을 나는 기분" },
-            { title: "Wait More", artist: "검정치마", reason: "덤덤하게 흐르는 아날로그 선율로 마음속 감정의 태엽을 잠시 풀어주는 트랙", score: "4.8 / 5.0", reaction: "지쳐서 말하기조차 싫을 때 그냥 틀어놓기 좋은 곡" }
+            { origin: "kr", title: "가난한 나의 뮤즈", artist: "이덕구", reason: "고단하고 피곤한 일상 속에서도 쓸쓸한 마음을 나지막이 품어주는 서정적 포크 선곡", score: "4.4 / 5.0", reaction: "지친 밤 모든 불을 끄고 이어폰으로 들으면 가슴이 아련해지는 숨은 보물" },
+            { origin: "kr", title: "채워지지 않는 빈자리", artist: "허회경", reason: "나른하고 아련한 음색으로 지친 마음과 일상에 조용한 쉼표를 찍어주는 서정적 딥컷", score: "4.4 / 5.0", reaction: "번아웃 왔을 때 밤에 누워서 들으면 마음이 편안해지는 숨은 보물" },
+            { origin: "kr", title: "Paul", artist: "혁오 (HYUKOH)", reason: "나른하면서도 덤덤한 밴드 사운드로 지친 영혼에 쉬어갈 공간을 만들어 주는 트랙", score: "4.9 / 5.0", reaction: "퇴근길이나 지친 저녁에 멍하니 듣기 너무 좋은 곡" },
+            { origin: "kr", title: "비밀의 화원", artist: "이상은", reason: "따스하고 정갈한 아쿠스틱 선율로 지친 마음을 다정하게 다독여주는 힐링 클래식", score: "4.9 / 5.0", reaction: "마음이 지치고 무너질 때 따뜻한 온기를 전해주는 곡" },
+            { origin: "kr", title: "민들레", artist: "우효 (Oohyo)", reason: "잔잔하고 서정적인 인디 팝 선율로 번아웃된 마음에 따스한 쉼표를 찍어주는 선곡", score: "4.8 / 5.0", reaction: "가만히 이어폰 끼고 누워있으면 마음이 순해짐" },
+            { origin: "int", title: "Treefingers", artist: "Radiohead", reason: "잡음과 가사를 모두 비워낸 앰비언트 트랙으로 복잡한 뇌와 마음에 휴식을 주는 선곡", score: "4.8 / 5.0", reaction: "아무 생각도 하기 싫고 완전히 방전됐을 때 들으면 최고" },
+            { origin: "int", title: "Apocalypse", artist: "Cigarettes After Sex", reason: "나른하고 아련한 드림팝 선율로 지친 감정을 조용히 가라앉혀 주는 딥컷", score: "4.9 / 5.0", reaction: "지친 하루 끝에 멍하니 누워서 듣기 가장 좋은 분위기" },
+            { origin: "int", title: "Inside Out", artist: "Duster", reason: "슬로우코어의 담덤하고 빈티지한 아날로그 사운드로 아무 작업도 안 하고 누워있게 돕는 선곡", score: "4.8 / 5.0", reaction: "세상의 모든 번거로움과 연락을 차단하고 싶을 때 틀어놓는 음악" }
           ]
         },
         {
           id: 'loneliness',
           keywords: ['외롭', '혼자', '쓸쓸', '공허', '보고싶', '그립', '이별', '헤어', '아무도', '내 편', '연락', '사람', '친구'],
           playlist: [
-            { title: "Space Song", artist: "Beach House", reason: "우주 속에 혼자 떠 있는 듯한 몽환적인 슈게이징/드림팝으로 공허함을 채워주는 곡", score: "4.9 / 5.0", reaction: "혼자 있는 밤에 들으면 쓸쓸함마저 감성으로 변함" },
-            { title: "Cherry-Coloured Funk", artist: "Cocteau Twins", reason: "알 수 없는 언어의 보컬과 몽환적인 인디 드림팝 사운드로 외로움을 포근히 감싸주는 선곡", score: "4.9 / 5.0", reaction: "외로운 밤 나만의 작은 신전이 되어주는 트랙" },
-            { title: "Fade Into You", artist: "Mazzy Star", reason: "어쿠스틱 슬로우코어의 서정적 음색으로 쓸쓸한 감정을 조용히 다독여주는 딥컷", score: "4.9 / 5.0", reaction: "혼자 술 한잔 기울일 때 가슴을 적시는 명곡" },
-            { title: "자랑", artist: "곽진언", reason: "통기타 하나와 담담한 중저음 보컬로 외로운 마음을 묵직하게 안아주는 선곡", score: "4.9 / 5.0", reaction: "방 안에서 혼자 들으면 나만을 위해 불러주는 느낌" },
-            { title: "Glimpse of Us", artist: "Joji", reason: "애절한 피아노 선율과 보컬로 그리움과 공허함의 잔재를 쏟아내게 해주는 명곡", score: "4.9 / 5.0", reaction: "혼자 차 안에서 눈물 흘리기 가장 좋은 분위기" }
-          ]
-        },
-        {
-          id: 'anxiety',
-          keywords: ['불안', '걱정', '막막', '미래', '시험', '취업', '합격', '면접', '잘할수', '두렵', '무섭', '어쩌지', ' 떨려'],
-          playlist: [
-            { title: "Boy 1904", artist: "Jónsi & Alex", reason: "아름답고 정갈한 앰비언트 오케스트라로 불안한 마음의 파도를 가라앉혀 주는 딥컷", score: "4.9 / 5.0", reaction: "시험 직전이나 불안할 때 들으면 마음이 거짓말처럼 평온해짐" },
-            { title: "CBO", artist: "Toe", reason: "정교한 매스록 드럼 리듬과 차분한 기타 선율로 잡생각을 날려주는 오가닉 인디 트랙", score: "4.8 / 5.0", reaction: "머릿속이 복잡할 때 집중력을 찾아주는 매력적인 곡" },
-            { title: "Chaise Longue", artist: "Wet Leg", reason: "위트 있고 도회적인 록 리프로 막막하고 두려운 마음을 가볍게 뒤집어버리는 선곡", score: "4.8 / 5.0", reaction: "걱정 많을 때 들으면 '에라 모르겠다' 하고 기분 전환됨" },
-            { title: "NO PAIN", artist: "실리카겔 (Silica Gel)", reason: "에너제틱하고 도회적인 록 리프로 불안과 잡생각을 깨끗하게 날려버리는 트랙", score: "4.9 / 5.0", reaction: "머릿속 복잡하고 불안할 때 사운드 크게 틀면 잡생각 사라짐" }
+            { origin: "kr", title: "이덕구", artist: "이덕구", reason: "불안하고 외로운 청춘의 고민과 삶을 솔직하고 아련하게 이야기하는 자기고백적 트랙", score: "4.8 / 5.0", reaction: "어디에도 마음 둘 곳 없이 혼자 누워있을 때 듣기 좋은 진한 인디 위로" },
+            { origin: "kr", title: "김철수 씨 이야기", artist: "허회경", reason: "혼자 있는 고요한 밤, 외롭고 쓸쓸한 마음을 다정하고 서정적으로 보듬어주는 명곡", score: "4.9 / 5.0", reaction: "나만을 위해 불러주는 듯한 아련하고 깊은 포크 위로" },
+            { origin: "kr", title: "자랑", artist: "곽진언", reason: "통기타 하나와 담담한 중저음 보컬로 외로운 마음을 묵직하게 안아주는 한국 명곡", score: "4.9 / 5.0", reaction: "방 안에서 혼자 들으면 나만을 위해 불러주는 느낌" },
+            { origin: "kr", title: "머리칼", artist: "김사월", reason: "쓸쓸하고 매력적인 음색으로 외롭고 공허한 밤의 마음을 쓰다듬어 주는 인디 선곡", score: "4.8 / 5.0", reaction: "혼자 방 안의 불을 끄고 감상하기에 가장 완벽한 딥컷" },
+            { origin: "int", title: "Space Song", artist: "Beach House", reason: "우주 속에 혼자 떠 있는 듯한 몽환적인 슈게이징/드림팝으로 공허함을 채워주는 곡", score: "4.9 / 5.0", reaction: "혼자 있는 밤에 들으면 쓸쓸함마저 감성으로 변함" },
+            { origin: "int", title: "Fade Into You", artist: "Mazzy Star", reason: "어쿠스틱 슬로우코어의 서정적 음색으로 쓸쓸한 감정을 조용히 다독여주는 딥컷", score: "4.9 / 5.0", reaction: "혼자 술 한잔 기울일 때 가슴을 적시는 명곡" },
+            { origin: "int", title: "Glimpse of Us", artist: "Joji", reason: "애절한 피아노 선율과 보컬로 그리움과 공허함의 잔재를 쏟아내게 해주는 명곡", score: "4.9 / 5.0", reaction: "혼자 차 안에서 눈물 흘리기 가장 좋은 분위기" }
           ]
         }
       ];
@@ -460,35 +433,38 @@
         }
       });
 
-      // If no category matched explicitly (e.g. general positive/happy sentiment), default to 'happiness' instead of 'anger'
       if (!bestMatch || maxScore === 0) {
         bestMatch = categories.find(c => c.id === 'happiness') || categories[0];
       }
 
-      // 2. Retrieve history of already recommended tracks from sessionStorage
+      // 2. Filter tracks already seen in session
       let seenTrackTitles = JSON.parse(sessionStorage.getItem('onochoo_seen_tracks') || '[]');
-
-      // Filter out songs that have already been recommended in previous attempts
       let pool = bestMatch.playlist;
-      let unseenTracks = pool.filter(track => !seenTrackTitles.includes(track.title));
 
-      // If we ran out of new tracks in this category (exhausted all 12-15 songs), clear history for this category & reset
-      if (unseenTracks.length < 3) {
-        const catTrackTitles = pool.map(t => t.title);
-        seenTrackTitles = seenTrackTitles.filter(title => !catTrackTitles.includes(title));
-        unseenTracks = [...pool];
-      }
+      let krPool = pool.filter(t => t.origin === 'kr' && !seenTrackTitles.includes(t.title));
+      let intPool = pool.filter(t => t.origin === 'int' && !seenTrackTitles.includes(t.title));
 
-      // 3. Fisher-Yates Random Shuffle algorithm on unseen tracks
-      for (let i = unseenTracks.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [unseenTracks[i], unseenTracks[j]] = [unseenTracks[j], unseenTracks[i]];
-      }
+      // Reset seen tracks for this category if pools are depleted
+      if (krPool.length < 2) krPool = pool.filter(t => t.origin === 'kr');
+      if (intPool.length < 2) intPool = pool.filter(t => t.origin === 'int');
 
-      // 4. Select top 3 fresh tracks
-      const selected = unseenTracks.slice(0, 3);
+      // Shuffle helper
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
 
-      // 5. Update seen tracks in sessionStorage
+      // Pick 2 KR + 2 INT for PERFECT 50:50 BALANCE (Total 4 tracks)
+      const selectedKr = shuffle(krPool).slice(0, 2);
+      const selectedInt = shuffle(intPool).slice(0, 2);
+
+      // Combine in alternating sequence: KR, INT, KR, INT
+      const selected = [selectedKr[0], selectedInt[0], selectedKr[1], selectedInt[1]].filter(Boolean);
+
       selected.forEach(track => {
         if (!seenTrackTitles.includes(track.title)) {
           seenTrackTitles.push(track.title);
@@ -503,13 +479,20 @@
       playlistContainer.innerHTML = '';
 
       tracks.forEach((track, index) => {
+        const isKr = track.origin === 'kr' || (track.artist && /[\u3131-\u318E\uAC00-\uD7A3]/.test(track.artist));
+        const badgeLabel = isKr ? '🇰🇷 국내' : '🌎 해외';
+        const badgeBg = isKr ? 'bg-indigo-950/80 text-indigo-300 border-indigo-800/60' : 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60';
+
         const card = document.createElement('div');
         card.className = `p-4 sm:p-5 bg-slate-900/80 rounded-xl border border-slate-800/80 hover:border-slate-700 transition-all fade-in space-y-3 shadow-md`;
-        card.style.animationDelay = `${index * 150}ms`;
+        card.style.animationDelay = `${index * 120}ms`;
 
         card.innerHTML = `
-          <div class="flex items-start justify-between">
+          <div class="flex items-start justify-between gap-2">
             <div>
+              <div class="flex items-center space-x-2 mb-1">
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-full border ${badgeBg}">${badgeLabel}</span>
+              </div>
               <h3 class="text-base sm:text-lg font-medium text-slate-100">${escapeHtml(track.title)}</h3>
               <p class="text-xs sm:text-sm text-slate-400">${escapeHtml(track.artist)}</p>
             </div>
