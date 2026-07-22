@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>오노추 - 감정 털어내기</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600&display=swap');
+    
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    button, a {
+      touch-action: manipulation;
+    }
+
+    .disintegrate-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    textarea::-webkit-scrollbar {
+      width: 4px;
+    }
+    textarea::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    textarea::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in {
+      animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col justify-between items-center p-4 sm:p-6 antialiased selection:bg-slate-700">
+
+  <!-- Main Container: 세로모드에 최적화된 max-w-md 세로 수직 레이아웃 -->
+  <main class="w-full max-w-md mx-auto flex flex-col items-center my-auto py-2 sm:py-6">
+
+    <!-- INPUT VIEW -->
+    <div id="input-section" class="w-full flex flex-col items-center space-y-4 sm:space-y-6">
+      <h1 class="text-base sm:text-xl font-light text-slate-300 tracking-tight text-center px-2 leading-relaxed">
+        오늘 마음속 감정을 자유롭게 털어놓으세요
+      </h1>
+
+      <div id="textarea-wrapper" class="relative w-full">
+        <textarea
+          id="emotion-input"
+          rows="9"
+          placeholder="여기에 솔직하게 당신의 감정과 생각을 적어주세요..."
+          class="w-full p-4 sm:p-5 bg-slate-900/80 text-slate-100 placeholder-slate-500 rounded-2xl border border-slate-800 focus:outline-none focus:border-slate-600 focus:ring-1 focus:ring-slate-600 transition-all text-base sm:text-lg leading-relaxed resize-none shadow-xl appearance-none"
+        ></textarea>
+        <canvas id="canvas" class="disintegrate-canvas"></canvas>
+      </div>
+
+      <button
+        id="submit-btn"
+        onclick="handleEmotionSubmit()"
+        class="w-full min-h-[52px] px-8 py-3.5 bg-slate-100 text-slate-950 font-medium rounded-xl hover:bg-white active:scale-95 active:bg-slate-200 transition-all flex items-center justify-center space-x-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-base"
+      >
+        <span>내 감정 보내기</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- LOADING VIEW -->
+    <div id="loading-section" class="hidden flex-col items-center justify-center py-20 space-y-4 my-auto">
+      <div class="w-8 h-8 border-2 border-slate-700 border-t-slate-200 rounded-full animate-spin"></div>
+      <p class="text-slate-400 font-light text-sm tracking-wide text-center px-4">감정을 비우고 빅데이터 분석 중...</p>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="result-section" class="hidden w-full flex-col space-y-5 sm:space-y-6 my-auto">
+      <div class="text-center space-y-1">
+        <h2 class="text-lg sm:text-xl font-light text-slate-100">당신의 마음을 달래줄 플레이리스트</h2>
+        <p class="text-[10px] sm:text-xs text-slate-500 uppercase tracking-widest">Selected by Emotional Big Data</p>
+      </div>
+
+      <div id="playlist-container" class="space-y-3 sm:space-y-4"></div>
+
+      <div class="pt-2 sm:pt-4 flex justify-center">
+        <button
+          onclick="resetApp()"
+          class="w-full min-h-[48px] px-6 py-2.5 bg-slate-900 hover:bg-slate-800 active:bg-slate-800 text-slate-400 hover:text-slate-200 text-sm rounded-xl border border-slate-800 transition-all flex items-center justify-center space-x-2"
+        >
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>새로운 감정 털어내기</span>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    lucide.createIcons();
+
+    const inputSection = document.getElementById('input-section');
+    const loadingSection = document.getElementById('loading-section');
+    const resultSection = document.getElementById('result-section');
+    const emotionInput = document.getElementById('emotion-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const playlistContainer = document.getElementById('playlist-container');
+
+    async function handleEmotionSubmit() {
+      const text = emotionInput.value.trim();
+      if (!text) return;
+
+      submitBtn.disabled = true;
+
+      await runDisintegrationEffect();
+
+      inputSection.classList.add('hidden');
+      loadingSection.classList.remove('hidden');
+      loadingSection.classList.add('flex');
+
+      try {
+        const musicData = await fetchMusicRecommendations(text);
+        renderPlaylist(musicData);
+      } catch (error) {
+        console.error("Analysis Failed:", error);
+        const fallbackData = getFallbackData(text);
+        renderPlaylist(fallbackData);
+      } finally {
+        loadingSection.classList.add('hidden');
+        loadingSection.classList.remove('flex');
+        resultSection.classList.remove('hidden');
+        resultSection.classList.add('flex');
+      }
+    }
+
+    function runDisintegrationEffect() {
+      return new Promise((resolve) => {
+        const textarea = emotionInput;
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const rect = textarea.getBoundingClientRect();
+
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+
+        const particles = [];
+        const particleCount = 45;
+        for (let i = 0; i < particleCount; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: (Math.random() - 0.5) * 2,
+            vy: -Math.random() * 2 - 0.5,
+            size: Math.random() * 2.5 + 1,
+            alpha: 1
+          });
+        }
+
+        let frame = 0;
+        function animateParticles() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let alive = false;
+
+          particles.forEach(p => {
+            if (p.alpha > 0) {
+              alive = true;
+              p.x += p.vx;
+              p.y += p.vy;
+              p.alpha -= 0.025;
+              ctx.fillStyle = `rgba(226, 232, 240, ${Math.max(0, p.alpha)})`;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+
+          if (alive && frame < 50) {
+            frame++;
+            requestAnimationFrame(animateParticles);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            resolve();
+          }
+        }
+
+        textarea.style.transition = 'all 0.9s cubic-bezier(0.4, 0, 0.2, 1)';
+        textarea.style.opacity = '0';
+        textarea.style.transform = 'scale(0.96) translateY(-8px)';
+        textarea.style.filter = 'blur(4px)';
+
+        animateParticles();
+      });
+    }
+
+    async function fetchMusicRecommendations(userText) {
+      const apiKey = ""; 
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const prompt = `
+사용자가 작성한 장문의 감정 글:
+"${userText}"
+
+위 사용자의 감정과 맥락을 빅데이터 관점에서 종합 분석한 뒤, 이 감정에 가장 잘 어울리는 음악 3~4곡을 선정해줘.
+※ 중요: 흔하고 지나치게 대중적인 메이저 차트곡에만 치우치지 말고, 인디 씬, 숨은 명곡, 딥컷(Deep cut), 감성적인 수록곡, 유니크한 아티스트의 음악도 적극 포함해서 감정에 깊이 몰입할 수 있도록 해줘.
+
+반드시 아래와 같은 Strict JSON Format으로만 응답해줘. 다른 서론이나 대화글, 설명은 절대 포함하지 마.
+
+JSON 구조:
+[
+  {
+    "title": "곡 제목",
+    "artist": "아티스트 명",
+    "reason": "추천 이유 한 줄 (이 감정/상황에 왜 적합한지)",
+    "score": "리스너 평점 (예: 4.9 / 5.0)",
+    "reaction": "실제 리스너들의 대표 반응/한줄평"
+  }
+]
+`;
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      });
+
+      if (!response.ok) throw new Error("API Request Failed");
+
+      const data = await response.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+      const jsonMatch = rawText.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error("Invalid JSON format");
+
+      return JSON.parse(jsonMatch[0]);
+    }
+
+    function renderPlaylist(tracks) {
+      playlistContainer.innerHTML = '';
+
+      tracks.forEach((track, index) => {
+        const card = document.createElement('div');
+        card.className = `p-4 sm:p-5 bg-slate-900/80 rounded-xl border border-slate-800/80 hover:border-slate-700 transition-all fade-in space-y-3 shadow-md`;
+        card.style.animationDelay = `${index * 150}ms`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-base sm:text-lg font-medium text-slate-100">${escapeHtml(track.title)}</h3>
+              <p class="text-xs sm:text-sm text-slate-400">${escapeHtml(track.artist)}</p>
+            </div>
+            <div class="flex items-center space-x-1 text-amber-400 text-xs sm:text-sm font-medium bg-slate-800/60 px-2.5 py-1 rounded-full border border-slate-700/50 shrink-0 ml-2">
+              <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>
+              <span>${escapeHtml(track.score)}</span>
+            </div>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed font-light">
+            <span class="text-slate-500 font-normal mr-1.5">추천 이유</span>${escapeHtml(track.reason)}
+          </p>
+
+          <div class="pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-400 gap-2">
+            <div class="flex items-center space-x-2 truncate flex-1 min-w-0">
+              <i data-lucide="message-square" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+              <span class="italic truncate">${escapeHtml(track.reaction)}</span>
+            </div>
+            <a 
+              href="https://www.youtube.com/results?search_query=${encodeURIComponent(track.artist + ' ' + track.title)}" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              class="flex items-center space-x-1.5 text-slate-300 hover:text-red-400 active:text-red-400 transition-colors bg-slate-800/80 hover:bg-slate-800 active:bg-slate-700 px-3 py-1.5 min-h-[36px] rounded-lg shrink-0 border border-slate-700/50 touch-manipulation"
+            >
+              <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+              <span>듣기</span>
+            </a>
+          </div>
+        `;
+
+        playlistContainer.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    function getFallbackData(userText) {
+      const text = userText.toLowerCase();
+
+      if (text.includes("화") || text.includes("짜증") || text.includes("답답") || text.includes("스트레스") || text.includes("억울")) {
+        return [
+          {
+            title: "파랑새",
+            artist: "실리카겔 (Silica Gel)",
+            reason: "강렬하고 폭발적인 인디 록 사운드로 가슴속 응어리진 답답함을 시원하게 날려주는 트랙",
+            score: "4.9 / 5.0",
+            reaction: "속 답답할 때 들으면 멘탈 깨끗하게 청소되는 기분"
+          },
+          {
+            title: "폭죽",
+            artist: "언니네이발관",
+            reason: "덤덤하게 감정을 터뜨리며 몰입감을 선사하는 숨은 밴드 명곡",
+            score: "4.8 / 5.0",
+            reaction: "소리지르고 싶을 때 나 대신 울어주는 듯한 음악"
+          },
+          {
+            title: "Delete",
+            artist: "드라닝 (Draning)",
+            reason: "몽환적이면서 도회적인 딥컷 트랙으로 감정을 비워내는 데 적합한 선곡",
+            score: "4.7 / 5.0",
+            reaction: "복잡한 생각 지우고 싶을 때 반복 재생하게 되는 곡"
+          }
+        ];
+      } else if (text.includes("기쁨") || text.includes("좋") || text.includes("행복") || text.includes("신나") || text.includes("성공")) {
+        return [
+          {
+            title: "잔나비가 들려주는 밤",
+            artist: "잔나비",
+            reason: "벅차오르는 빈티지한 감성과 감미로운 선율로 기분 좋은 순간을 극대화해 주는 트랙",
+            score: "4.9 / 5.0",
+            reaction: "행복한 날 밤에 혼자 들으면 감성이 배가 되는 곡"
+          },
+          {
+            title: "Lover",
+            artist: "검정치마",
+            reason: "따뜻하고 서정적인 아날로그 감성으로 마음에 여운을 남기는 인디 명곡",
+            score: "4.8 / 5.0",
+            reaction: "기분 좋은 날 들으면 잔잔한 미소가 지어짐"
+          },
+          {
+            title: "A-O-K",
+            artist: "Tai Verdes",
+            reason: "경쾌하고 유쾌한 어쿠스틱 팝으로 기분을 소소하게 업시켜주는 힐링 선곡",
+            score: "4.9 / 5.0",
+            reaction: "듣자마자 발걸음이 가벼워지는 기분 좋은 보물 트랙"
+          }
+        ];
+      } else {
+        return [
+          {
+            title: "Snooze",
+            artist: "Lucy Rose",
+            reason: "차분한 어쿠스틱 선율로 마음속 감정의 무게를 조용히 덜어주는 인디 트랙",
+            score: "4.9 / 5.0",
+            reaction: "나만 알고 싶은 보물 같은 곡, 혼자 있을 때 들으면 마음이 편안해짐"
+          },
+          {
+            title: "비가 오면 생각나는 사람",
+            artist: "검정치마",
+            reason: "특유의 덤덤하고 아날로그한 음색으로 복잡한 마음을 다독이는 숨은 명곡",
+            score: "4.8 / 5.0",
+            reaction: "유명한 타이틀곡보다 훨씬 더 깊은 위로를 전해주는 앨범 수록곡"
+          },
+          {
+            title: "Youth",
+            artist: "Daughter",
+            reason: "몽환적인 앰비언트 사운드와 서정적인 멜로디로 감정을 정화해 주는 트랙",
+            score: "4.9 / 5.0",
+            reaction: "마음속에 쌓인 감정을 다 쏟아내고 비워내게 만드는 마법 같은 선곡"
+          }
+        ];
+      }
+    }
+
+    function resetApp() {
+      emotionInput.value = '';
+      emotionInput.style.opacity = '1';
+      emotionInput.style.transform = 'none';
+      emotionInput.style.filter = 'none';
+      submitBtn.disabled = false;
+
+      resultSection.classList.add('hidden');
+      resultSection.classList.remove('flex');
+      inputSection.classList.remove('hidden');
+      inputSection.classList.add('flex');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
